@@ -1,0 +1,86 @@
+### Modbus rs485 power meter
+
+# include configuration variables
+substitutions: 
+  deviceName: atomtemp   # name of the microcontroller/project.
+  domainName: '.pandt.inside.abilixsoft.eu'   # domain name for the microcontroller
+  updateInterval: 60s   # how often to poll the sensors for data
+  skipUpdates: '10'   # how many poll intervals to skip if powermeter is detected as offline
+  influxMeasurmentName: temp # the topic from which you later extract measurment name for InfluxDB
+  sensorName: temp1
+
+# define ESP32 controller board
+esphome:
+  name: $deviceName
+  # on_boot:
+  #   - light.turn_on:
+  #           id: status_led
+  #           effect: "flicker"
+  #           brightness: 15%
+
+esp32:
+  board: m5stack-atom
+  framework:
+    # type: arduino
+    type: esp-idf
+
+# packages:
+  # wifi: !include include/wifi.yml
+  # ethernet: !include include/ethernet.yml
+  # api: !include include/api.yml
+  # ota: !include include/ota.yml
+  # mqtt: !include include/mqtt.yml
+  # logger: !include include/logger.yml
+  # time: !include include/time.yml
+  # web_server: !include include/webserver.yml
+
+logger:
+  level: DEBUG
+
+# button:
+#   ## restart the controller from HA button/API call
+#     - platform: restart
+#       id: reset
+#       name: $deviceName Restart
+#       internal: true
+
+# light:
+#   - platform: esp32_rmt_led_strip
+#     chipset: SK6812
+#     pin: 27
+#     num_leds: 1
+#     rgb_order: GRB
+#     id: status_led
+#     name: ${deviceName} Light
+#     internal: true
+#     effects:
+#       - random:
+#       - flicker:
+#       - pulse:
+#           name: "Fast Pulse"
+#           transition_length: 0.5s
+#           update_interval: 0.5s
+#           min_brightness: 0%
+#           max_brightness: 30%
+#       - pulse:
+#           name: "Slow Pulse"
+#           transition_length: 1s
+#           update_interval: 2s
+#           min_brightness: 0%
+#           max_brightness: 30%
+
+# binary_sensor:
+#   - platform: gpio
+#     pin:
+#       number: 39
+#       inverted: true
+#     name: ${deviceName} Button
+#     internal: true
+#     on_press:
+#       then:
+#         - button.press: reset
+
+### define 1wire pins on Olimex ESP32-POE controller
+one_wire:
+  - platform: gpio
+    pin: GPIO33

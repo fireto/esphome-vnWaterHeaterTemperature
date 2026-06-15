@@ -1,0 +1,14 @@
+# enable Ethernet on Olimex ESP32-POE
+# https://esphome.io/components/ethernet.html
+ethernet:
+  type: LAN8720
+  mdc_pin: GPIO23
+  mdio_pin: GPIO18
+  clk:
+    pin: GPIO17
+    mode: CLK_OUT
+  phy_addr: 0
+  power_pin:
+    number: GPIO12
+    ignore_strapping_warning: true
+  domain: $domainName

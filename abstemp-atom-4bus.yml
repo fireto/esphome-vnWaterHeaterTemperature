@@ -1,0 +1,52 @@
+### 1-Wire probe discovery sketch for Olimex ESP32-POE
+###
+### This sketch defines the four 1-Wire buses but configures NO temperature
+### probes. On boot ESPHome scans every bus and logs the ROM address of each
+### DS18B20 it finds, e.g.:
+###
+###   [C][gpio.one_wire:020]: Found sensors:
+###   [C][gpio.one_wire:022]:   0x1c0000031edd2a28
+###
+### Flash it, watch the logs (USB serial or `esphome logs` over the network),
+### copy the addresses into your sensor .map file, then generate the real
+### config with generateTempSensorEntries.sh.
+
+substitutions:
+  deviceName: atomtemp-scan       # name of the microcontroller/project.
+  domainName: '.pandt.inside.abilixsoft.eu'   # domain name for the microcontroller
+
+esphome:
+  name: $deviceName
+
+esp32:
+  board: esp32-poe
+  framework:
+    type: esp-idf
+
+# Ethernet on the Olimex ESP32-POE so the logs can be read over the network.
+# (USB serial logging works too and needs none of this.)
+packages:
+  ethernet: !include include/ethernet.yml
+
+# DEBUG level so the "Found sensors:" scan results are printed.
+logger:
+  level: DEBUG
+
+### define 1wire pins on Olimex ESP32-POE controller
+one_wire:
+  # bus 1 connected to GPIO13
+  - platform: gpio
+    pin: GPIO13
+    id: bus1
+  # bus 2 connected to GPIO16
+  - platform: gpio
+    pin: GPIO16
+    id: bus2
+  # bus 3 connected to GPIO32
+  - platform: gpio
+    pin: GPIO32
+    id: bus3
+  # bus 4 connected to GPIO33
+  - platform: gpio
+    pin: GPIO33
+    id: bus4

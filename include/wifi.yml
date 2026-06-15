@@ -1,0 +1,12 @@
+# Enable wifi
+wifi:
+  ssid: !secret AutomationWifiSsid
+  password: !secret AutomationWifiPwd
+  domain: $domainName
+  
+# Enable fallback hotspot (captive portal) in case wifi connection fails
+  ap:
+    ssid: "$deviceName Hotspot"
+    password: !secret fallbackWifiPwd
+    
+captive_portal:

@@ -1,0 +1,14 @@
+# Temperature sensor map file
+# Format (whitespace separated):  <sensorName>  <1wireAddress>  <busId>
+# - sensorName : unique ESPHome sensor name (no spaces)
+# - 1wireAddress: DS18B20 ROM address as printed in the ESPHome logs (0x...)
+# - busId      : one_wire bus id. Buses are assigned to GPIO pins in
+#                alphabetical order: bus1->GPIO13, bus2->GPIO16,
+#                bus3->GPIO32, bus4->GPIO33 (max 4 buses).
+#
+# Lines starting with # and blank lines are ignored.
+
+boilerTop      0x1c0000031edd2a28   bus1
+boilerMid      0x3c0000031f0e8b28   bus1
+boilerBottom   0x8a01234567890abc   bus2
+solarFlow      0xaa01234567890abc   bus3

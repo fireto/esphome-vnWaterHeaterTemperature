@@ -1,0 +1,5 @@
+# Enable Over The Air updates
+ota:
+  - platform: esphome
+    # id: $deviceName
+    password: !secret otaPwd

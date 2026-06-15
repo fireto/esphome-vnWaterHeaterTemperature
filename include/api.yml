@@ -1,0 +1,8 @@
+# Enable Home Assistant API
+# Password auth was removed in ESPHome 2026.1.0 -> use an encryption key.
+# Generate one with: openssl rand -base64 32
+api:
+  encryption:
+    key: !secret api_encryption_key
+  # reboot_timeout: 60min
+  

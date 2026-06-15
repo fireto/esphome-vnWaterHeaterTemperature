@@ -1,0 +1,5 @@
+deviceName: tempmeterh1amb1   # name of the microcontroller/project.
+domainName: '.pandt.inside.abilixsoft.eu'   # domain name for the microcontroller
+updateInterval: 60s   # how often to poll the meters for data
+skipUpdates: '10'   # how many poll intervals to skip if powermeter is detected as offline
+influxMeasurmentName: temp # the topic from which you later extract measurment name for InfluxDB

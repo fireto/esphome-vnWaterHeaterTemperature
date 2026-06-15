@@ -1,0 +1,63 @@
+### 1-Wire temperature sensors on Olimex ESP32-POE (ESPHome)
+### This file is a template consumed by generateTempSensorEntries.sh
+
+# include configuration variables
+substitutions:
+  deviceName: replaceMeWithDeviceName   # name of the microcontroller/project.
+  domainName: '.vn.fireto.net'   # domain name for the microcontroller
+  updateInterval: 60s   # how often to poll the sensors for data
+  influxMeasurmentName: temp # the topic from which you later extract measurment name for InfluxDB
+
+# define ESP32 controller board
+esphome:
+  name: $deviceName
+  on_boot:
+    - priority: 1000
+      then:
+        - logger.set_level: INFO 
+
+esp32:
+  board: esp32-poe
+  framework:
+    type: esp-idf
+
+packages:
+  ethernet: !include include/ethernet.yml
+  #wifi: !include include/wifi.yml
+  api: !include include/api.yml
+  ota: !include include/ota.yml
+  #mqtt: !include include/mqtt.yml
+  logger: !include include/logger.yml
+  time: !include include/time.yml
+  web_server: !include include/webserver.yml
+
+sensor:
+  !include replaceMeWithSensorsDefinitionPath
+
+# calibration number entities - uncommented by generateTempSensorEntries.sh -k
+#number:
+#  !include replaceMeWithCalibrationsDefinitionPath
+
+button:
+  ## restart the controller from HA button/API call
+    - platform: restart
+      name: $deviceName Restart
+
+### define 1wire pins on Olimex ESP32-POE controller for each bus
+one_wire:
+  # bus 1 connected to GPIO13
+  - platform: gpio
+    pin: GPIO13
+    id: replaceMeWithBusId1
+  # bus 2 connected to GPIO16
+  - platform: gpio
+    pin: GPIO16
+    id: replaceMeWithBusId2
+  # bus 3 connected to GPIO32
+  - platform: gpio
+    pin: GPIO32
+    id: replaceMeWithBusId3
+  # bus 4 connected to GPIO33
+  - platform: gpio
+    pin: GPIO33
+    id: replaceMeWithBusId4

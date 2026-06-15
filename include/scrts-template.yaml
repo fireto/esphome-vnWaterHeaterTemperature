@@ -1,0 +1,26 @@
+#dedicated automation Wifi credentials
+AutomationWifiSsid: <SSID>
+AutomationWifiPwd: <Password>
+
+#fallback AP password
+fallbackWifiPwd: <Password>
+
+#mqtt broker details
+mqttBrokerAddress: <IP/FQDN>
+mqttBrokerProt: <port>
+mqttUser: <user>
+mqttPwd: <Password>
+
+#esphome api encryption key (generate with: openssl rand -base64 32)
+api_encryption_key: <base64-key>
+
+#OTA password
+otaPwd: <Password>
+
+#Timezone
+timezone: <timezone> # IANA timezone, i.e. 'Europe/Sofia' or 'UTC'
+timeservers: <address of the NTP server/pool>
+
+# Webserver credentials
+web_server_username: <user>
+web_server_password: <Password>
