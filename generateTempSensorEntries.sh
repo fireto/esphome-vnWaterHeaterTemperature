@@ -198,15 +198,22 @@ if [ ! -r "$mainTemplateFile" ]
         exit 3
 fi
 
-#check if (devicename|sensor|main) output filename is provided, if yes, orverwrite the default
+#check if (devicename|sensor) output filename is provided, if yes, overwrite the default
 [ -z "$devOutName" ] || deviceName="$devOutName"
 [ -z "$sensorOutFile" ] || sensorOutputFile="$sensorOutFile"
-[ -z "$mainOutFile" ] || mainOutputFile="$mainOutFile"
 
 # assemble output files full paths
 sensorOutputPath="$configDir/$deviceName-$sensorOutputFile"
 calibrationOutputPath="$configDir/$deviceName-$calibrationOutputFile"
-mainOuputPath="$deviceName-$mainOutputFile"
+# -m sets the main output path verbatim; otherwise default to "<device>-<default>"
+if [ -n "$mainOutFile" ]
+    then
+        mainOuputPath="$mainOutFile"
+    else
+        mainOuputPath="$deviceName-$mainOutputFile"
+fi
+# ensure the main output directory exists (-m may point into a subdirectory)
+mkdir -p "$(dirname "$mainOuputPath")"
 
 # calibration output path passed to genSensorEntries only when -k is set (empty disables it)
 calibrationArg=""

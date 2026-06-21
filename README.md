@@ -69,8 +69,8 @@ Options:
 
 - `-c <file>` map file (required)
 - `-d <name>` device name (default `tempmeter`)
-- `-m <file>` main output filename suffix
-- `-s <file>` sensors output filename suffix
+- `-m <file>` main output file path (used as-is; default `<device>-tempMeterMain.yml`)
+- `-s <file>` sensors output filename suffix (after `include/<device>-`)
 - `-k`        generate per-sensor calibration offset entities and enable the
   offset filter
 - `-f`        force overwrite without prompting

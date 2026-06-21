@@ -20,6 +20,11 @@ esp32:
   board: esp32-poe
   framework:
     type: esp-idf
+    advanced:
+      # match the detected chip revision to reduce binary size
+      minimum_chip_revision: "3.1"
+      # use SRAM1 as IRAM on bootloaders that support it (+40KB)
+      sram1_as_iram: true
 
 packages:
   ethernet: !include include/ethernet.yml
