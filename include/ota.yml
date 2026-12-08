@@ -2,4 +2,9 @@
 ota:
   - platform: esphome
     # id: $deviceName
+    # Migration install: the running firmware does not offer encryption.
+    # After the first flash on >= 2026.11, remove the password line
+    # and allow_plaintext_upload.
+    encryption:
+      allow_plaintext_upload: true
     password: !secret otaPwd
