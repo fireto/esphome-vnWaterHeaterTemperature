@@ -1,0 +1,72 @@
+### 1-Wire temperature sensors on Olimex ESP32-POE (ESPHome)
+### This file is a template consumed by generateTempSensorEntries.sh
+
+# include configuration variables
+substitutions:
+  deviceName: fl1boilertemp   # name of the microcontroller/project.
+  domainName: '.vn.fireto.net'   # domain name for the microcontroller
+  updateInterval: 60   # default sensor polling interval in seconds; adjustable at runtime from Home Assistant
+  influxMeasurmentName: temp # the topic from which you later extract measurment name for InfluxDB
+
+# define ESP32 controller board
+esphome:
+  name: $deviceName
+  on_boot:
+    - priority: 1000
+      then:
+        - logger.set_level: INFO 
+
+esp32:
+  board: esp32-poe
+  framework:
+    type: esp-idf
+    advanced:
+      # match the detected chip revision to reduce binary size
+      minimum_chip_revision: "3.1"
+      # use SRAM1 as IRAM on bootloaders that support it (+40KB)
+      sram1_as_iram: true
+
+packages:
+  #ethernet: !include include/ethernet.yml
+  wifi: !include include/wifi.yml
+  api: !include include/api.yml
+  ota: !include include/ota.yml
+  #mqtt: !include include/mqtt.yml
+  logger: !include include/logger.yml
+  time: !include include/time.yml
+  web_server: !include include/webserver.yml
+  # runtime polling control: HA-adjustable update interval + 1s ticker
+  control: !include include/boilertemp-tempMeterControl.yml
+
+sensor:
+  !include include/boilertemp-tempMeterSensors.yml
+
+binary_sensor:
+  ## Over-temperature safety alarm: ON when a tank probe exceeds 85 °C for 60 s.
+  ## 85 sits below the presumed ~90 °C hardware thermal cutout, so HA cuts first
+  ## (graceful, no manual reset) and the cutout stays the last-resort backstop.
+  ## Local detection + debounce only — the boiler relay lives on another device,
+  ## so Home Assistant acts on this signal and cuts the boiler (see the
+  ## claude-hass boiler over-temp watchdog). Redundant with HA's own numeric check.
+  - platform: template
+    name: $deviceName Over Temperature
+    id: over_temp
+    device_class: problem
+    filters:
+      - delayed_on: 60s
+      - delayed_off: 30s
+    lambda: |-
+      return id(boilerBottHeater).state > 85.0
+          || id(boilerTopMeter).state > 85.0;
+
+button:
+  ## restart the controller from HA button/API call
+    - platform: restart
+      name: $deviceName Restart
+
+### define 1wire pins on Olimex ESP32-POE controller for each bus
+one_wire:
+  # bus 1 connected to GPIO13
+  - platform: gpio
+    pin: GPIO13
+    id: bus1

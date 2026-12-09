@@ -1,0 +1,33 @@
+# Runtime-adjustable polling interval, controllable from Home Assistant.
+# Defaults to ${updateInterval}s and keeps working with no HA connected:
+# the value is stored on the device and restored across reboots.
+number:
+  - platform: template
+    name: $deviceName Update Interval
+    id: update_interval_seconds
+    icon: 'mdi:timer-cog'
+    entity_category: config
+    min_value: 5
+    max_value: 600
+    step: 5
+    initial_value: ${updateInterval}
+    restore_value: true
+    optimistic: true
+    unit_of_measurement: s
+    mode: box
+
+# 1s ticker: poll every sensor once the configured number of seconds elapses.
+interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+          static uint32_t elapsed = 0;
+          if (++elapsed >= (uint32_t) id(update_interval_seconds).state) {
+            elapsed = 0;
+            id(boilerTopOutput).update();
+            id(boilerTopMeter).update();
+            id(boilerMidReccirculation).update();
+            id(boilerMidRecircOutlet).update();
+            id(boilerBottHeater).update();
+            id(boilerBottInput).update();
+          }

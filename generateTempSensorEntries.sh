@@ -7,6 +7,7 @@ set -euo pipefail
 configDir="include"
 sensorOutputFile="tempMeterSensors.yml"
 calibrationOutputFile="tempMeterCalibration.yml"
+controlOutputFile="tempMeterControl.yml"
 mainOutputFile="tempMeterMain.yml"
 mainTemplateFile="tempmeter.yml.template"
 deviceName="tempmeter"
@@ -39,20 +40,25 @@ function usage(){
 #   $1 - Input map file path
 #   $2 - Output sensors configuration file path
 #   $3 - Output calibration configuration file path; empty disables calibration
+#   $4 - Output polling-control configuration file path
 # Outputs:
-#   Writes sensor (and, when enabled, calibration) configurations to the files
+#   Writes sensor, polling-control (and, when enabled, calibration) configs
 #######################################
 function genSensorEntries() {
     local mapFile="$1"
     local sensorFile="$2"
     local calibrationFile="${3:-}"   # empty => calibration disabled
+    local controlFile="${4:-}"
+    local updateCalls=""             # accumulated id(<sensor>).update(); lines
 
     mkdir -p "$(dirname "$sensorFile")"
     true > "$sensorFile"
     if [ -n "$calibrationFile" ]
         then
             mkdir -p "$(dirname "$calibrationFile")"
-            true > "$calibrationFile"
+            # calibration entities are pulled in as a package, so the file
+            # carries its own top-level "number:" key (merged with control's)
+            printf '%s\n\n' "number:" > "$calibrationFile"
     fi
 
     while read -r sensorName sensorAddress busId _
@@ -65,12 +71,15 @@ function genSensorEntries() {
                 offsetLine="    - offset: !lambda return id(${sensorName}_calibration).state;"
         fi
 
+        # polling is driven by the runtime interval ticker (see control file),
+        # so each sensor is set to never auto-poll and is given an id to update
         tee -a "$sensorFile" << EOF
 # Temperature sensor: $sensorName
 - platform: dallas_temp
   address: $sensorAddress
   name: $sensorName
-  update_interval: \${updateInterval}
+  id: $sensorName
+  update_interval: never
   one_wire_id: $busId
   device_class: temperature
   state_class: measurement
@@ -78,29 +87,35 @@ function genSensorEntries() {
   accuracy_decimals: 1
   filters:
     - filter_out: NaN
-    - median:
-        window_size: 7
-        send_every: 4
-        send_first_at: 3
+    # reject implausible readings outside the 0.0-100.0 °C range
+    - lambda: |-
+        if (x < 0.0 || x > 100.0) return {};
+        return x;
+    - sliding_window_moving_average:        # ESPHome's "average" filter
+        window_size: 5
+        send_every: 2
+        send_first_at: 1
 $offsetLine
 
 EOF
 
+        updateCalls="${updateCalls}            id(${sensorName}).update();"$'\n'
+
         if [ -n "$calibrationFile" ]
             then
                 tee -a "$calibrationFile" << EOF
-# Calibration for sensor: $sensorName
-- platform: template
-  name: "$sensorName calibration"
-  id: ${sensorName}_calibration
-  min_value: -1.0
-  max_value: 1.0
-  step: 0.1
-  icon: 'mdi:thermometer-lines'
-  restore_value: true
-  initial_value: 0.0
-  optimistic: true
-  unit_of_measurement: '°C'
+  # Calibration for sensor: $sensorName
+  - platform: template
+    name: "$sensorName calibration"
+    id: ${sensorName}_calibration
+    min_value: -1.0
+    max_value: 1.0
+    step: 0.1
+    icon: 'mdi:thermometer-lines'
+    restore_value: true
+    initial_value: 0.0
+    optimistic: true
+    unit_of_measurement: '°C'
 
 EOF
         fi
@@ -108,6 +123,42 @@ EOF
 ## strip comments from config file:
 # <(sed -e 's/[[:space:]]*#.*// ; /^[[:space:]]*$/d' "$configfile")
     done < <(sed -e 's/[[:space:]]*#.*// ; /^[[:space:]]*$/d' "$mapFile")
+
+    # polling-control config: a Home Assistant-adjustable "Update Interval"
+    # number plus a 1s ticker that polls every sensor when the interval elapses
+    if [ -n "$controlFile" ]
+        then
+            mkdir -p "$(dirname "$controlFile")"
+            cat > "$controlFile" << EOF
+# Runtime-adjustable polling interval, controllable from Home Assistant.
+# Defaults to \${updateInterval}s and keeps working with no HA connected:
+# the value is stored on the device and restored across reboots.
+number:
+  - platform: template
+    name: \$deviceName Update Interval
+    id: update_interval_seconds
+    icon: 'mdi:timer-cog'
+    entity_category: config
+    min_value: 5
+    max_value: 600
+    step: 5
+    initial_value: \${updateInterval}
+    restore_value: true
+    optimistic: true
+    unit_of_measurement: s
+    mode: box
+
+# 1s ticker: poll every sensor once the configured number of seconds elapses.
+interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+          static uint32_t elapsed = 0;
+          if (++elapsed >= (uint32_t) id(update_interval_seconds).state) {
+            elapsed = 0;
+$updateCalls          }
+EOF
+    fi
 }
 
 function replaceBusIds () {
@@ -205,6 +256,7 @@ fi
 # assemble output files full paths
 sensorOutputPath="$configDir/$deviceName-$sensorOutputFile"
 calibrationOutputPath="$configDir/$deviceName-$calibrationOutputFile"
+controlOutputPath="$configDir/$deviceName-$controlOutputFile"
 # -m sets the main output path verbatim; otherwise default to "<device>-<default>"
 if [ -n "$mainOutFile" ]
     then
@@ -237,7 +289,7 @@ if $forceFlag
     then
         # overwrite forced, generate file
         # genSensorEntries "$configMap" "$sensorOutputPath" "$calibrationArg" "$calibrationOutputPath"
-        genSensorEntries "$configMap" "$sensorOutputPath" "$calibrationArg"
+        genSensorEntries "$configMap" "$sensorOutputPath" "$calibrationArg" "$controlOutputPath"
         cp -f "$mainTemplateFile" "$mainOuputPath"
     else
         # check if sensors config file exist and not empty, if yes - ask for overwrite
@@ -249,12 +301,12 @@ if $forceFlag
                 if [[ $REPLY =~ ^[Yy]$ ]]
                     then
                         # genSensorEntries "$configMap" "$sensorOutputPath" "$calibrationArg" "$calibrationOutputPath"
-                        genSensorEntries "$configMap" "$sensorOutputPath" "$calibrationArg"
+                        genSensorEntries "$configMap" "$sensorOutputPath" "$calibrationArg" "$controlOutputPath"
                 fi
             else
                 # if file does not exists or empty, generate it
                 # genSensorEntries "$configMap" "$sensorOutputPath" "$calibrationArg" "$calibrationOutputPath"
-                genSensorEntries "$configMap" "$sensorOutputPath" "$calibrationArg"
+                genSensorEntries "$configMap" "$sensorOutputPath" "$calibrationArg" "$controlOutputPath"
         fi
 
         # check if main config file exist and not empty, if yes - ask for overwrite
@@ -276,16 +328,18 @@ fi
 # replace device name and config file paths in the generated main controller configuration
 sed -i "s|replaceMeWithDeviceName|$deviceName|g" "$mainOuputPath"
 sed -i "s|replaceMeWithSensorsDefinitionPath|$sensorOutputPath|g" "$mainOuputPath"
+# wire in the always-present polling-control package
+sed -i "s|replaceMeWithControlDefinitionPath|$controlOutputPath|g" "$mainOuputPath"
 
-# enable or strip the calibration number-entity include block in the main config
+# enable or strip the calibration package include in the main config
 if $calibrationFlag
     then
-        # uncomment the placeholder block and wire in the calibration file path
-        sed -i 's|^#number:|number:|; s|^#  !include replaceMeWithCalibrationsDefinitionPath|  !include replaceMeWithCalibrationsDefinitionPath|' "$mainOuputPath"
+        # uncomment the placeholder line and wire in the calibration file path
+        sed -i 's|^  #calibration: !include replaceMeWithCalibrationsDefinitionPath|  calibration: !include replaceMeWithCalibrationsDefinitionPath|' "$mainOuputPath"
         sed -i "s|replaceMeWithCalibrationsDefinitionPath|$calibrationOutputPath|g" "$mainOuputPath"
     else
-        # remove the commented calibration placeholder block entirely
-        sed -i '/calibration number entities/d; /replaceMeWithCalibrationsDefinitionPath/d; /^#number:/d' "$mainOuputPath"
+        # remove the commented calibration placeholder line entirely
+        sed -i '/per-sensor calibration offsets/d; /replaceMeWithCalibrationsDefinitionPath/d' "$mainOuputPath"
 fi
 
 # replace bus IDs in the generated main controller configuration

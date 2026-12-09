@@ -5,7 +5,7 @@
 substitutions:
   deviceName: replaceMeWithDeviceName   # name of the microcontroller/project.
   domainName: '.vn.fireto.net'   # domain name for the microcontroller
-  updateInterval: 60s   # how often to poll the sensors for data
+  updateInterval: 60   # default sensor polling interval in seconds; adjustable at runtime from Home Assistant
   influxMeasurmentName: temp # the topic from which you later extract measurment name for InfluxDB
 
 # define ESP32 controller board
@@ -35,13 +35,13 @@ packages:
   logger: !include include/logger.yml
   time: !include include/time.yml
   web_server: !include include/webserver.yml
+  # runtime polling control: HA-adjustable update interval + 1s ticker
+  control: !include replaceMeWithControlDefinitionPath
+  # per-sensor calibration offsets - uncommented by generateTempSensorEntries.sh -k
+  #calibration: !include replaceMeWithCalibrationsDefinitionPath
 
 sensor:
   !include replaceMeWithSensorsDefinitionPath
-
-# calibration number entities - uncommented by generateTempSensorEntries.sh -k
-#number:
-#  !include replaceMeWithCalibrationsDefinitionPath
 
 button:
   ## restart the controller from HA button/API call

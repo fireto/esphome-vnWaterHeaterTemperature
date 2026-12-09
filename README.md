@@ -25,8 +25,12 @@ Add a 4.7 kΩ pull-up between the data line and 3.3 V on each bus.
 
 - `tempmeter.yml.template` — main ESPHome config template (board, ethernet,
   packages, one_wire buses). Placeholders are filled in by the generator.
-- `generateTempSensorEntries.sh` — generates the per-device main config and the
-  sensor list from a map file (and optional calibration entities with `-k`).
+- `generateTempSensorEntries.sh` — generates the per-device main config, the
+  sensor list, and the polling-control file from a map file (and optional
+  calibration entities with `-k`).
+- generated `include/<device>-tempMeterControl.yml` — the runtime-adjustable
+  polling interval (a Home Assistant `number`) plus the 1 s ticker that polls
+  the sensors. Always generated and pulled in as a package.
 - `include/` — reusable packages (ethernet, mqtt, ota, time, web_server,
   logger, wifi, api) plus `secrets.yaml`.
 - `include/example.map` — example sensor map file documenting the format.
@@ -75,8 +79,23 @@ Options:
   offset filter
 - `-f`        force overwrite without prompting
 
-This produces `<device>-tempMeterMain.yml` (main config) and
-`include/<device>-tempMeterSensors.yml` (sensor list).
+This produces `<device>-tempMeterMain.yml` (main config),
+`include/<device>-tempMeterSensors.yml` (sensor list), and
+`include/<device>-tempMeterControl.yml` (polling control).
+
+## Polling interval and filtering
+
+- **Update interval (runtime-adjustable from HA).** Each sensor is set to
+  `update_interval: never`; instead a 1 s `interval:` ticker polls all sensors
+  once the configured number of seconds has elapsed. The interval is exposed as
+  an `Update Interval` `number` entity (5–600 s) you can change live from Home
+  Assistant. It defaults to the `updateInterval` substitution (60 s), is stored
+  on the device (`restore_value`), and keeps working with no HA connected.
+- **Filters** (applied per sensor, in order):
+  - `filter_out: NaN` — drop failed reads.
+  - a range gate that **rejects readings below 0.0 °C or above 100.0 °C**.
+  - `sliding_window_moving_average` (window 5, send every 2) — smoothing.
+  - with `-k`, an `offset` from the per-sensor calibration `number`.
 
 With `-k`, it additionally writes
 `include/<device>-tempMeterCalibration.yml` — a `number` template entity per
